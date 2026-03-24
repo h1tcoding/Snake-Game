@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>Змейка</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      font-family: Arial, sans-serif;
+      color: white;
+      background: linear-gradient(270deg, #00ff88, #ff7b00, #0088ff, #ffffff);
+      background-size: 800% 800%;
+      animation: gradientMove 12s ease infinite;
+    }
+
+    @keyframes gradientMove {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    .game-container {
+      text-align: center;
+      backdrop-filter: blur(10px);
+      background: rgba(0, 0, 0, 0.4);
+      padding: 20px;
+      border-radius: 20px;
+      box-shadow: 0 0 20px rgba(0,0,0,0.5);
+      width: 420px;
+    }
+
+    canvas {
+      background: rgba(0, 0, 0, 0.8);
+      border-radius: 10px;
+      display: block;
+      margin: 10px auto;
+    }
+
+    input, button {
+      margin-top: 5px;
+      padding: 5px;
+      border-radius: 8px;
+      border: none;
+      outline: none;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    ul {
+      text-align: left;
+      margin-top: 10px;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="game-container">
+    <h1>🐍 Змейка</h1>
+
+    <input id="nickname" placeholder="Твой ник" />
+
+    <div>Счёт: <span id="score">0</span></div>
+    <div>Рекорд: <span id="highscore">0</span></div>
+    <div>Скорость: <span id="speed">1x</span> (0-3)</div>
+
+    <button id="resetBtn">Сбросить рекорд</button>
+
+    <canvas id="game" width="400" height="400"></canvas>
+
+    <h3>🏆 Топ-5</h3>
+    <ul id="topList"></ul>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+
+    const scoreEl = document.getElementById('score');
+    const highScoreEl = document.getElementById('highscore');
+    const speedEl = document.getElementById('speed');
+    const nicknameInput = document.getElementById('nickname');
+    const topList = document.getElementById('topList');
+
+    const grid = 20;
+    let count = 0;
+    let speedDelay = 4;
+
+    let snake = { x:160, y:160, dx:grid, dy:0, cells:[], maxCells:4 };
+    let apple = { x:320, y:320 };
+
+    let score = 0;
+
+    let highScore = localStorage.getItem('snakeHighScore') || 0;
+    highScoreEl.textContent = highScore;
+
+    let topScores = JSON.parse(localStorage.getItem('snakeTop')) || [];
+
+    function saveTop() {
+      localStorage.setItem('snakeTop', JSON.stringify(topScores));
+    }
+
+    function renderTop() {
+      topList.innerHTML = '';
+      topScores.forEach(s => {
+        const li = document.createElement('li');
+        li.textContent = `${s.name}: ${s.score}`;
+        topList.appendChild(li);
+      });
+    }
+
+    renderTop();
+
+    function addToTop() {
+      const name = nicknameInput.value || 'Игрок';
+      topScores.push({ name, score });
+      topScores.sort((a,b)=>b.score-a.score);
+      topScores = topScores.slice(0,5);
+      saveTop();
+      renderTop();
+    }
+
+    function getRandomInt(min, max) {
+      return Math.floor(Math.random() * (max - min)) + min;
+    }
+
+    function loop() {
+      requestAnimationFrame(loop);
+
+      if (++count < speedDelay) return;
+      count = 0;
+
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+
+      snake.x += snake.dx;
+      snake.y += snake.dy;
+
+      if (snake.x < 0) snake.x = canvas.width - grid;
+      else if (snake.x >= canvas.width) snake.x = 0;
+
+      if (snake.y < 0) snake.y = canvas.height - grid;
+      else if (snake.y >= canvas.height) snake.y = 0;
+
+      snake.cells.unshift({x:snake.x,y:snake.y});
+      if (snake.cells.length > snake.maxCells) snake.cells.pop();
+
+      ctx.fillStyle = '#ff3d00';
+      ctx.fillRect(apple.x, apple.y, grid-1, grid-1);
+
+      ctx.fillStyle = '#00ff88';
+      snake.cells.forEach((cell,index)=>{
+        ctx.fillRect(cell.x, cell.y, grid-1, grid-1);
+
+        if (cell.x===apple.x && cell.y===apple.y) {
+          snake.maxCells++;
+          score++;
+          scoreEl.textContent = score;
+
+          if (score > highScore) {
+            highScore = score;
+            localStorage.setItem('snakeHighScore', highScore);
+            highScoreEl.textContent = highScore;
+          }
+
+          apple.x = getRandomInt(0,20)*grid;
+          apple.y = getRandomInt(0,20)*grid;
+        }
+
+        for (let i=index+1;i<snake.cells.length;i++){
+          if (cell.x===snake.cells[i].x && cell.y===snake.cells[i].y) {
+            addToTop();
+
+            snake = { x:160,y:160,dx:grid,dy:0,cells:[],maxCells:4 };
+            score = 0;
+            scoreEl.textContent = score;
+          }
+        }
+      });
+    }
+
+    document.addEventListener('keydown', e=>{
+      if ((e.key==='a'||e.key==='A')&&snake.dx===0){snake.dx=-grid;snake.dy=0;}
+      else if ((e.key==='d'||e.key==='D')&&snake.dx===0){snake.dx=grid;snake.dy=0;}
+      else if ((e.key==='w'||e.key==='W')&&snake.dy===0){snake.dy=-grid;snake.dx=0;}
+      else if ((e.key==='s'||e.key==='S')&&snake.dy===0){snake.dy=grid;snake.dx=0;}
+
+      if (e.key==='ArrowLeft'&&snake.dx===0){snake.dx=-grid;snake.dy=0;}
+      else if (e.key==='ArrowRight'&&snake.dx===0){snake.dx=grid;snake.dy=0;}
+      else if (e.key==='ArrowUp'&&snake.dy===0){snake.dy=-grid;snake.dx=0;}
+      else if (e.key==='ArrowDown'&&snake.dy===0){snake.dy=grid;snake.dx=0;}
+
+      if (e.key==='0'){speedDelay=8;speedEl.textContent='0.5x';}
+      else if (e.key==='1'){speedDelay=4;speedEl.textContent='1x';}
+      else if (e.key==='2'){speedDelay=2;speedEl.textContent='2x';}
+      else if (e.key==='3'){speedDelay=1;speedEl.textContent='3x';}
+    });
+
+    document.getElementById('resetBtn').onclick = ()=>{
+      localStorage.removeItem('snakeHighScore');
+      localStorage.removeItem('snakeTop');
+      highScore = 0;
+      highScoreEl.textContent = 0;
+      topScores = [];
+      renderTop();
+    };
+
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
